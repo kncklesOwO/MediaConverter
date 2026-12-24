@@ -108,8 +108,16 @@ class Gui(unittest.TestCase):
 
     def test_drop(self):
         app = self.open()
-        data = app.tk.call("format", "%s", app.tk.call("list", str(self.clip), "C:/other.mp3"))
-        app.dropped(SimpleNamespace(data=str(data)))
+
+        def drop(*paths):
+            data = str(app.tk.call("format", "%s", app.tk.call("list", *paths)))
+            app.dropped(SimpleNamespace(data=data))
+            return data
+        drop(str(self.clip), "C:/other.mp3")
+        self.assertEqual(app.source.get(), "")
+        self.assertTrue(app.status_error)
+        data = drop(str(self.clip))
+        self.assertEqual(app.source.get(), str(self.clip), f"from {data!r}")
         self.wait(lambda: app.info)
         self.assertEqual(app.info.path, self.clip)
 

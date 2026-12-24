@@ -376,10 +376,12 @@ class App(TkinterDnD.Tk):
 
     def dropped(self, event):
         paths = self.tk.splitlist(event.data)
-        if paths and not self.task:
+        if self.task or not paths:
+            return
+        if len(paths) > 1:
+            self.set_status("Please drop one file at a time.", error=True)
+        else:
             self.open_path(os.path.normpath(paths[0]))
-            if len(paths) > 1:
-                self.set_status("Only the first of the dropped files is used.")
 
     def open_path(self, path):
         self.source.set(path)
