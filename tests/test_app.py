@@ -7,7 +7,6 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 from media_converter import engine, store
@@ -110,14 +109,14 @@ class Gui(unittest.TestCase):
         app = self.open()
 
         def drop(*paths):
-            data = str(app.tk.call("format", "%s", app.tk.call("list", *paths)))
-            app.dropped(SimpleNamespace(data=data))
-            return data
+            """Run the bound script the way tkdnd's generic::HandleDrop does."""
+            app.tk.call("set", "paths", paths)
+            app.tk.eval("uplevel #0 [string map [list %D [list [list {*}$paths]]] [bind . <<Drop>>]]")
         drop(str(self.clip), "C:/other.mp3")
         self.assertEqual(app.source.get(), "")
         self.assertTrue(app.status_error)
-        data = drop(str(self.clip))
-        self.assertEqual(app.source.get(), str(self.clip), f"from {data!r}")
+        drop(str(self.clip))
+        self.assertEqual(app.source.get(), str(self.clip))
         self.wait(lambda: app.info)
         self.assertEqual(app.info.path, self.clip)
 
