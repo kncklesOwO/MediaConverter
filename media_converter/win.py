@@ -46,7 +46,7 @@ def dark_title_bar(window, dark):
 
 
 def notify(root, icon_path, title, text):
-    """Show a Windows notification; its tray icon removes itself again."""
+    """Show a Windows notification. Returns a function that removes its tray icon."""
     data = _NotifyIconData(cbSize=ctypes.sizeof(_NotifyIconData), hWnd=_hwnd(root), uID=1)
     icon = user32.LoadImageW(None, str(icon_path), 1, 0, 0, 0x10 | 0x40)  # icon, from file
     data.uFlags = 0x2 | 0x4 | 0x10  # icon, tip, info
@@ -55,13 +55,12 @@ def notify(root, icon_path, title, text):
     data.szInfoTitle = title[:63]
     data.szInfo = text[:255]
     shell32.Shell_NotifyIconW(2, ctypes.byref(data))  # drop a still visible one
-    shown = shell32.Shell_NotifyIconW(0, ctypes.byref(data))
+    shell32.Shell_NotifyIconW(0, ctypes.byref(data))
 
     def remove():
         shell32.Shell_NotifyIconW(2, ctypes.byref(data))
         user32.DestroyIcon(icon)
-    root.after(8000, remove)
-    return bool(shown)
+    return remove
 
 
 def reveal(path):

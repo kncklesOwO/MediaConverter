@@ -1,4 +1,5 @@
 """Drives the real window. Needs a desktop session."""
+import faulthandler
 import json
 import os
 import subprocess
@@ -37,11 +38,14 @@ class Gui(unittest.TestCase):
 
     def wait(self, until):
         """Run the event loop; return the longest time it was blocked."""
-        worst, end, last = 0, time.monotonic() + 120, time.monotonic()
+        worst, end, last = 0, time.monotonic() + 60, time.monotonic()
         while not until():
             self.app.update()
             now = time.monotonic()
-            self.assertLess(now, end, "timed out")
+            if now > end:
+                faulthandler.dump_traceback(all_threads=True)
+                self.fail(f"timed out; status: {self.app.status_label['text']!r}, "
+                          f"workers: {self.app.workers}")
             worst, last = max(worst, now - last), now
             time.sleep(0.005)
         return worst

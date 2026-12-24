@@ -69,6 +69,7 @@ class App(TkinterDnD.Tk):
         self.events = queue.SimpleQueue()
         self.workers = 0
         self.history_window = None
+        self.notification = None  # (timer, function) that removes the tray icon
 
         get = self.settings.get
         opt = engine.Options(get("format"), get("bitrate"), get("sample_rate"), get("channels"),
@@ -537,7 +538,9 @@ class App(TkinterDnD.Tk):
         if output:
             self.last_output = output
             self.set_status(f"Finished: {output.name} ({human_size(size)})")
-            win.notify(self, ICON, "Conversion finished", output.name)
+            self.clear_notification()
+            remove = win.notify(self, ICON, "Conversion finished", output.name)
+            self.notification = self.after(8000, self.clear_notification), remove
         else:
             self.set_status(error, error=not task.cancelled)
         self.refresh()
@@ -615,6 +618,17 @@ class App(TkinterDnD.Tk):
             "Uses FFmpeg (GPL v3), yt-dlp (Unlicense), tkinterdnd2 (MIT) and Python (PSF). "
             "Their license texts are in the \"licenses\" folder of the application.\n\n"
             "Only download media that you own or have permission to use."), parent=self)
+
+    def clear_notification(self):
+        if self.notification:
+            timer, remove = self.notification
+            self.notification = None
+            self.after_cancel(timer)
+            remove()
+
+    def destroy(self):
+        self.clear_notification()
+        super().destroy()
 
     def close(self):
         if self.task:
