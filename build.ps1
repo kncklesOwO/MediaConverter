@@ -68,11 +68,10 @@ $site = "$WorkDir\venv\Lib\site-packages"
 $base = & $py -c "import sys; print(sys.base_prefix)"
 Copy-Item LICENSE "$lic\MediaConverter.txt"
 Copy-Item THIRD_PARTY_NOTICES.md $lic
-Copy-Item licenses\tkdnd.txt $lic
+Copy-Item licenses\*.txt $lic
 Copy-Item vendor\ffmpeg\LICENSE.txt "$lic\FFmpeg-GPLv3.txt"
 Copy-Item vendor\ffmpeg\README.txt "$lic\FFmpeg-build-info.txt"
 Copy-Item "$base\LICENSE.txt" "$lic\Python.txt"
-Copy-Item "$base\tcl\tk8.6\license.terms" "$lic\TclTk.txt"
 Copy-Item "$site\yt_dlp-*.dist-info\licenses\LICENSE" "$lic\yt-dlp.txt"
 Copy-Item "$site\tkinterdnd2-*.dist-info\licenses\LICENSE" "$lic\tkinterdnd2.txt"
 Copy-Item "$site\certifi-*.dist-info\licenses\LICENSE" "$lic\certifi.txt"
