@@ -15,7 +15,7 @@ your computer, needs no Python or browser, and collects no data.
 - Real progress with remaining time and expected size, and cancellation at any point
 - Never overwrites files: a second result becomes `name (1).mp3`
 - Conversion history, remembered settings, notifications, light and dark mode
-- Downloads from sources that offer their media for download (see [Links](#links))
+- Downloads from YouTube and other sources: just paste a link (see [Links](#links))
 
 ## Screenshots
 
@@ -46,11 +46,14 @@ WAV, FLAC, M4A, OGG, OPUS and WMA. Files with copy protection (DRM) are not supp
 
 ### Links
 
-You can paste links from [Internet Archive](https://archive.org),
+You can paste links from [YouTube](https://www.youtube.com), [Internet Archive](https://archive.org),
 [Wikimedia Commons](https://commons.wikimedia.org) and [media.ccc.de](https://media.ccc.de), or
-any link that points directly to an audio or video file. Other sites, including YouTube, are left
-out on purpose because their terms do not generally allow downloading. You have to confirm that
-you own the media or have permission before a link is opened.
+any link that points directly to an audio or video file. For playlists, the first video is used.
+Private, age-restricted, members-only and DRM-protected videos and running live streams are not
+supported.
+
+YouTube's terms generally do not allow downloads without permission from YouTube or the rights
+holder. You are responsible for how you use this feature.
 
 ## Download and install
 
@@ -67,7 +70,7 @@ The files are not code-signed, so Windows SmartScreen may warn you about an unkn
 Compare the checksum with `SHA256SUMS.txt` from the release if you want to be sure:
 
 ```powershell
-Get-FileHash .\MediaConverter-1.0.0-Setup.exe
+Get-FileHash .\MediaConverter-1.1.0-Setup.exe
 ```
 
 To uninstall, use Windows **Settings > Apps**. Your settings and history stay in
@@ -107,6 +110,7 @@ release.
 - Subtitles, chapters of some formats and cover art are not carried over
 - HDR video looks pale when converted to H.264; use H.265 or VP9 instead
 - Encoding uses the processor, not the graphics card, so 4K video takes a while
+- YouTube changes often. If downloads stop working, a newer version of the app is needed
 - The app does not update itself
 
 ## Licenses

@@ -41,9 +41,11 @@ _AUDIO_COPY = {"mp4": {"aac", "mp3", "ac3", "eac3"},
                "mkv": {"aac", "mp3", "ac3", "eac3", "opus", "vorbis", "flac", "dts"},
                "webm": {"opus", "vorbis"}}
 
-# Hosts whose operators offer their media for download. Any other link has to
-# point straight at an audio/video file.
+# Host -> yt-dlp extractor (regex). Any other link has to point straight at an
+# audio/video file.
 DOWNLOAD_HOSTS = {
+    **dict.fromkeys(("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+                     "youtu.be"), r"youtube(:tab)?"),
     "archive.org": r"archive\.org",
     "www.archive.org": r"archive\.org",
     "commons.wikimedia.org": r"wikimedia\.org",
@@ -452,7 +454,7 @@ def check_url(url):
                                  "application/ogg")):
         return "generic"
     raise MediaError(
-        "This site is not supported. Media Converter only downloads from Internet Archive, "
+        "This site is not supported. Media Converter downloads from YouTube, Internet Archive, "
         "Wikimedia Commons and media.ccc.de, or from links that point directly to an audio or "
         "video file.")
 
@@ -491,6 +493,8 @@ def _extract(ydl, url, download):
             data["title"] = data.get("title") or title
     if not data:
         raise MediaError("No downloadable media was found at this link.")
+    if data.get("is_live") or data.get("live_status") == "is_upcoming":
+        raise MediaError("Live streams cannot be downloaded until they have ended.")
     return data, note
 
 
@@ -511,7 +515,7 @@ def link_info(url):
 
 def download(url, opt, folder, task, on_progress=lambda fraction, projected: None):
     """Download into folder and return the probed file."""
-    from yt_dlp.utils import DownloadCancelled
+    from yt_dlp.utils import DownloadCancelled, match_filter_func
 
     def hook(d):
         if task.cancelled:
@@ -523,13 +527,29 @@ def download(url, opt, folder, task, on_progress=lambda fraction, projected: Non
     wanted = RESOLUTIONS[opt.resolution]
     extra = {"format": "bv*+ba/b" if opt.is_video else "ba/b",
              "outtmpl": {"default": str(Path(folder) / "download.%(ext)s")},
-             "merge_output_format": "mkv", "progress_hooks": [hook]}
-    if wanted and opt.is_video:
-        extra["format_sort"] = [f"res:{wanted}"]
+             "merge_output_format": "mkv", "progress_hooks": [hook],
+             "match_filter": match_filter_func("!is_live")}
+    if opt.is_video:
+        # Among equal resolutions prefer the wanted codec: faster, and "Best" can copy it.
+        extra["format_sort"] = [f"res:{wanted}" if wanted else "res",
+                                f"vcodec:{_CODEC_IDS[opt.codec]}"]
+        if opt.format == "mp4":
+            extra["format_sort"].append("acodec:aac")
     extractor = check_url(url)
-    task.check()
-    with _ydl(extractor, **extra) as ydl:
-        data, _ = _extract(ydl, url, download=True)
+    for attempt in range(1, 4):
+        task.check()
+        try:
+            with _ydl(extractor, **extra) as ydl:
+                data, _ = _extract(ydl, url, download=True)
+            break
+        except MediaError as e:
+            # YouTube now and then hands out stream addresses that do not work. Asking
+            # again gives new ones.
+            if attempt == 3 or "HTTP Error 403" not in str(e):
+                raise
+            for file in Path(folder).glob("download.*"):
+                file.unlink()
+            time.sleep(attempt)
     task.check()
     files = sorted(Path(folder).glob("download.*"), key=lambda p: p.stat().st_size)
     if not files:

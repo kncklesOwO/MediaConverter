@@ -95,15 +95,16 @@ class Gui(unittest.TestCase):
             shown = {k for k, (_, combo) in app.combos.items() if combo.grid_info()}
             self.assertEqual(shown, keys, fmt)
 
-    def test_link_needs_confirmation(self):
+    def test_link_loads_by_itself(self):
         app = self.open()
-        app.source.set("https://archive.org/details/x")
-        self.assertTrue(app.convert_button.instate(["disabled"]))
-        app.allowed.set(True)
-        app.refresh()
+        info = engine.MediaInfo("Clip", duration=60, vcodec="unknown", acodec="unknown")
+        with mock.patch.object(engine, "link_info", return_value=info) as link_info:
+            for url in ("https://youtu.be/a", "https://youtu.be/ab"):  # still typing
+                app.source.set(url)
+            self.assertTrue(app.convert_button.instate(["disabled"]))
+            self.wait(lambda: app.info)
+        link_info.assert_called_once_with("https://youtu.be/ab")
         self.assertTrue(app.convert_button.instate(["!disabled"]))
-        app.source.set("https://archive.org/details/y")
-        self.assertTrue(app.convert_button.instate(["disabled"]))
 
     def test_drop(self):
         app = self.open()

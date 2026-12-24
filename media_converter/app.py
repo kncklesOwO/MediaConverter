@@ -66,6 +66,7 @@ class App(TkinterDnD.Tk):
         self.task = None      # running conversion
         self.last_output = None
         self.probe_id = 0     # results of outdated probes are ignored
+        self.link_timer = None
         self.events = queue.SimpleQueue()
         self.workers = 0
         self.history_window = None
@@ -75,7 +76,6 @@ class App(TkinterDnD.Tk):
         opt = engine.Options(get("format"), get("bitrate"), get("sample_rate"), get("channels"),
                              get("resolution"), get("quality"), get("codec"))
         self.source = tk.StringVar()
-        self.allowed = tk.BooleanVar()
         self.format = tk.StringVar(value=opt.format)
         self.bitrate = tk.StringVar(value=f"{opt.bitrate} kbps")
         self.rate = tk.StringVar(value=self.rate_text(opt.sample_rate))
@@ -128,14 +128,6 @@ class App(TkinterDnD.Tk):
         self.name_label.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         self.detail_label = ttk.Label(box, style="Muted.TLabel", anchor="w", width=60)
         self.detail_label.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(2, 0))
-        self.link_row = ttk.Frame(box)
-        self.link_row.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        self.allowed_box = ttk.Checkbutton(
-            self.link_row, variable=self.allowed, command=self.refresh,
-            text="I own this media or have permission to download it")
-        self.allowed_box.pack(side="left")
-        self.check_button = ttk.Button(self.link_row, text="Check link", command=self.load_source)
-        self.check_button.pack(side="right")
 
         box = group("Output format", 1)
         self.format_buttons = []
@@ -300,13 +292,7 @@ class App(TkinterDnD.Tk):
 
     def refresh(self):
         """Bring labels and button states in line with the current input and options."""
-        opt, busy, link = self.options(), bool(self.task), engine.is_url(self.source.get())
-        if link != bool(self.link_row.grid_info()):
-            if link:
-                self.link_row.grid()
-            else:
-                self.link_row.grid_remove()
-            self.fit()
+        opt, busy = self.options(), bool(self.task)
         text = ""
         if self.info:
             text = engine.advice(self.info, opt)
@@ -322,12 +308,10 @@ class App(TkinterDnD.Tk):
             if key != "codec":
                 combo.configure(state="disabled" if busy else "readonly")
         for widget in (self.source_entry, self.browse_button, self.change_button,
-                       self.allowed_box, *self.format_buttons):
+                       *self.format_buttons):
             widget.state(["disabled" if busy else "!disabled"])
         usable = self.info and (self.info.has_video if opt.is_video else self.info.acodec)
-        ready = self.allowed.get() if link else usable
-        self.convert_button.state(["!disabled" if ready and not busy else "disabled"])
-        self.check_button.state(["!disabled" if self.allowed.get() and not busy else "disabled"])
+        self.convert_button.state(["!disabled" if usable and not busy else "disabled"])
         self.cancel_button.state(["!disabled" if busy else "disabled"])
         self.save_settings()
 
@@ -389,18 +373,19 @@ class App(TkinterDnD.Tk):
 
     def source_changed(self, *_):
         """A typed, pasted, browsed or dropped input: files are read right away,
-        links only after the user has confirmed the permission and asked for it."""
+        links after a short pause, so that typing does not send a request per key."""
         self.info = None
         self.probe_id += 1
         self.set_bar(0)
-        self.allowed.set(False)
+        if self.link_timer:
+            self.after_cancel(self.link_timer)
+            self.link_timer = None
         self.name_label.configure(text="")
         self.detail_label.configure(text="")
         text = self.source.get().strip().strip('"')
         if engine.is_url(text):
-            self.detail_label.configure(text="Supported: Internet Archive, Wikimedia Commons, "
-                                             "media.ccc.de, and direct links to media files.")
-            self.set_status("Confirm that you may download this media.")
+            self.set_status("Checking link…")
+            self.link_timer = self.after(600, self.load_source)
         elif os.path.isfile(text):
             self.load_source()
         elif text:
@@ -412,7 +397,7 @@ class App(TkinterDnD.Tk):
     def load_source(self):
         text = self.source.get().strip().strip('"')
         link = engine.is_url(text)
-        if self.task or not text or (link and not self.allowed.get()):
+        if self.task or not text:
             return
         self.probe_id += 1
         probe_id = self.probe_id
@@ -528,8 +513,10 @@ class App(TkinterDnD.Tk):
         self.task = None
         self.set_bar(1 if output else 0)
         size = output.stat().st_size if output else 0
-        # For links only the host is remembered, since addresses can contain private tokens.
-        name = engine.urlsplit(source).hostname if engine.is_url(source) else Path(source).name
+        # Addresses can contain private tokens, so links are remembered by title or host.
+        name = Path(source).name
+        if engine.is_url(source):
+            name = self.info.title if self.info else engine.urlsplit(source).hostname
         result = "Done" if output else "Cancelled" if task.cancelled else "Failed"
         self.history.insert(0, {
             "time": time.strftime("%Y-%m-%d %H:%M"), "input": name, "format": opt.format.upper(),
@@ -619,7 +606,7 @@ class App(TkinterDnD.Tk):
             "Free and open source, MIT License.\n\n"
             "Uses FFmpeg (GPL v3), yt-dlp (Unlicense), tkinterdnd2 (MIT) and Python (PSF). "
             "Their license texts are in the \"licenses\" folder of the application.\n\n"
-            "Only download media that you own or have permission to use."), parent=self)
+            "Please respect copyright and the terms of each website."), parent=self)
 
     def clear_notification(self):
         if self.notification:

@@ -6,6 +6,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from media_converter import engine as e
 
@@ -37,6 +38,16 @@ class Pure(unittest.TestCase):
         self.assertEqual(e.safe_name("../a:b?"), "_a_b_")
         self.assertEqual(e.safe_name("NUL"), "_NUL")
         self.assertEqual(e.safe_name("..."), "media")
+
+    def test_youtube_links(self):
+        from yt_dlp.extractor.youtube import YoutubeIE, YoutubeTabIE
+        for url in ("https://www.youtube.com/watch?v=QKSKxfSg2s0", "https://youtu.be/QKSKxfSg2s0",
+                    "https://m.youtube.com/watch?v=QKSKxfSg2s0&list=PL1",
+                    "https://www.youtube.com/shorts/QKSKxfSg2s0"):
+            with self.subTest(url=url):
+                pattern = e.check_url(url)
+                name = next(ie.IE_NAME for ie in (YoutubeIE, YoutubeTabIE) if ie.suitable(url))
+                self.assertRegex(name, f"^{pattern}$")
 
     def test_bad_urls(self):
         for url in ("file:///C:/Windows/win.ini", "ftp://x/y.mp4", "http://", "https://a b/x.mp4",
@@ -180,6 +191,20 @@ class Conversions(unittest.TestCase):
         with self.assertRaises(e.Cancelled):
             e.convert(e.probe(long), e.Options("mp4", codec="H.265/HEVC"), out, task)
         self.assertEqual(list(out.iterdir()), [])
+
+    def test_download_retries_after_403(self):
+        folder = Path(tempfile.mkdtemp(dir=self.dir))
+        calls = []
+
+        def extract(*args, **kwargs):
+            calls.append(1)
+            if len(calls) < 3:
+                raise e.MediaError("The link could not be loaded: HTTP Error 403: Forbidden")
+            (folder / "download.wav").write_bytes(self.audio.read_bytes())
+            return {"title": "ok"}, ""
+        with mock.patch.object(e, "_extract", extract), mock.patch.object(e.time, "sleep"):
+            info = e.download("https://youtu.be/x", e.Options("mp3"), folder, e.Task())
+        self.assertEqual((info.title, len(calls)), ("ok", 3))
 
     def test_direct_link(self):
         class Handler(http.server.SimpleHTTPRequestHandler):
