@@ -1,0 +1,6 @@
+# Used by the application
+yt-dlp==2026.12.12
+tkinterdnd2==0.7.0
+certifi==2026.11.20
+# Only needed to build the executable
+pyinstaller==6.22.3

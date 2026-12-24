@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Test, build and package
+        shell: powershell
+        run: .\build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MediaConverter
+          path: dist/
+          if-no-files-found: error
+
+  # A version tag prepares a draft. It is published by hand after trying the files.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: MediaConverter
+          path: dist
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -o dist/FFmpeg-74e4393595-source.tar.gz \
+            https://github.com/FFmpeg/FFmpeg/archive/74e4393595.tar.gz
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+            --title "Media Converter ${GITHUB_REF_NAME#v}" --notes-file docs/RELEASE_NOTES.md
